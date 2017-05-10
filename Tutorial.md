@@ -137,6 +137,8 @@ withInbox inbox cont = do
 Now we can put everything together:
 
 ```haskell
+import qualified System.Environment as Env
+
 main :: IO ()
 main = void $ do
   Just apiToken <- Env.lookupEnv "API_TOKEN"
@@ -155,5 +157,7 @@ sinkChan originalChan =
 ```
 
 We read the API token from our environment (not great but hey this tutorial can only be so long) and then set up the outbox channel. Each robot is given the same inbox and outbox channel in the hopes that they will all remember to call `dupChan` when the time comes. We then read off all the messages from the original channel so the garbage collector can free them.
+
+You can find a working version of this code in the `examples/` tutorial.
 
 That's all there is to writing a RTM Slackbot!
