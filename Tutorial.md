@@ -37,8 +37,8 @@ authIO apiToken = do
       error err
 ```
 
-> * (1) Here we construct a Wreq request with `token=$token&simple_latest=1&no_unreads=1` as our querystring.
+> (1) Here we construct a Wreq request with `token=$token&simple_latest=1&no_unreads=1` as our querystring.
 > 
-> * (2) A request is made. Bytes zip along aging American infrastructure.
+> (2) A request is made. Bytes zip along aging American infrastructure.
 >
-> * (3) We use Aeson to decode the JSON response, grabbing the WebSocket URL out of the `wss` field
+> (3) We use Aeson to decode the JSON response, grabbing the WebSocket URL out of the `wss` field
