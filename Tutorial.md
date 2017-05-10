@@ -95,3 +95,65 @@ voila uri outbox =
 ```
 
 This function takes the WebSocket URL from above and connects to it using the lovely `wuss` package. When messages come in, we write them immediately to the inbox (the channel being returned on line `(1)`). We simultaneously fork a green thread to continuously read from the outbox (line `(2)`); when a message arrives we encode it to Slack's JSON schema and write it to the WebSocket (line `(3)`).
+
+## A Jazz-Hands Robot
+
+Here is a robot that screams "JAZZ HANDS" after three usages of the `:raised_hands:` emoji:
+
+```haskell
+jazzBot :: Chan Bytes -> Chan Speech -> IO ()
+jazzBot inbox outbox = do
+  -- (1)
+  countDB <- newMVar (0 :: Int)
+  -- (2)
+  withInbox inbox $ \line_ ->
+    when (Text.isInfixOf ":raised_hands:" (line_ ^. truth)) $ do
+      -- (3)
+      let update = (`mod` 3) . (+ 1) &&& id
+      count <- modifyMVar countDB (return . update)
+      when (count == 2) $
+        writeChan outbox (Speech line_  "JAZZ HANDS")
+
+withInbox :: FromJSON a => Chan Bytes -> (a -> IO b) -> IO ()
+withInbox inbox cont = do
+  chan <- dupChan inbox
+  (void . forkIO . forever) $ do
+    bytes <- readChan chan
+    case eitherDecode (bytes ^. lazy) of
+      Left _ ->
+        return ()
+      Right o ->
+        void (cont o)
+```
+
+> (1) We set up a small in-memory database, an `MVar Int`.
+>
+> (2) We map over incoming messages from the inbox. This is a little more convoluted than you might think, since we need to duplicate the channel (so as to allow other robots to use the same inbox) and decode incoming messages from JSON.
+>
+> (3) For each usage of `:raised_hands:` we increment the counter in the database modulo 3. On every third increment we scream JAZZ HANDS into the channel. Note this logic will break down when @jazzbot is invited into multiple channels. We will leave it as a user exercise to make this code understand multiple channels.
+
+## Main
+
+Now we can put everything together:
+
+```haskell
+main :: IO ()
+main = void $ do
+  Just apiToken <- Env.lookupEnv "API_TOKEN"
+  outbox <- newChan
+  uri <- auth apiToken
+  inbox <- voila uri outbox
+  jazzChan inbox outbox
+  someOtherRobot inbox outbox
+  yetMoreRobot inbox outbox
+  sinkChan inbox
+
+-- | Empties out the original channel, so as to prevent memory leaks.
+sinkChan :: Chan Bytes -> IO ()
+sinkChan originalChan =
+  (void . forever) $ readChan originalChan
+```
+
+We read the API token from our environment (not great but hey this tutorial can only be so long) and then set up the outbox channel. Each robot is given the same inbox and outbox channel in the hopes that they will all remember to call `dupChan` when the time comes. We then read off all the messages from the original channel so the garbage collector can free them.
+
+That's all there is to writing a RTM Slackbot!
