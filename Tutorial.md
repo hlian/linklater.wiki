@@ -1,7 +1,3 @@
-```Haskell
-import Network.Linklater
-```
-
 ## Authentication
 
 With this we are ready to create our prize-winning robot. In this tutorial we will build out a real-time messaging robot on Slack, a computer program masquerading as a regular Slack user that people will be able to invite and talk to. First we will need to authenticate with Slack:
@@ -46,6 +42,8 @@ authIO apiToken = do
 > (2) A request is made. Bytes zip along aging American infrastructure.
 >
 > (3) We use Aeson to decode the JSON response, grabbing the WebSocket URL out of the `wss` field.
+
+This helper function is packaged up as `startRTM` in `Network.Linklater`.
 
 ## Channels
 
