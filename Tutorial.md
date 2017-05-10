@@ -4,7 +4,7 @@ import Network.Linklater
 
 With this we are ready to create our prize-winning robot. In this tutorial we will build out a real-time messaging robot on Slack, a computer program masquerading as a regular Slack user that people will be able to invite and talk to. First we will need to authenticate with Slack:
 
-```
+```haskell
 import Data.Aeson
 import Network.Wreq
 import URI.ByteString
