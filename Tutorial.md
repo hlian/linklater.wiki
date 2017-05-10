@@ -2,9 +2,12 @@
 import Network.Linklater
 ```
 
+## Authentication
+
 With this we are ready to create our prize-winning robot. In this tutorial we will build out a real-time messaging robot on Slack, a computer program masquerading as a regular Slack user that people will be able to invite and talk to. First we will need to authenticate with Slack:
 
 ```haskell
+import Control.Lens hiding ((.=))
 import Data.Aeson
 import Network.Wreq
 import URI.ByteString
@@ -19,7 +22,8 @@ instance FromJSON World where
     ok <- o .: "ok"
     url <- o .: "url"
     guard ok
-    either (fail . show) (return . World) (parseURI strictURIParserOptions (url ^. re utf8))
+    let parsed = parseURI strictURIParserOptions (url ^. re utf8)
+    either (fail . show) (return . World) parsed
 
 authIO :: Text -> IO World
 authIO apiToken = do
@@ -41,4 +45,51 @@ authIO apiToken = do
 > 
 > (2) A request is made. Bytes zip along aging American infrastructure.
 >
-> (3) We use Aeson to decode the JSON response, grabbing the WebSocket URL out of the `wss` field
+> (3) We use Aeson to decode the JSON response, grabbing the WebSocket URL out of the `wss` field.
+
+## Channels
+
+We now would like to set up an "inbox" channel, where we place incoming messages from the WebSocket, and an "outbox" channel, where we write outgoing messages to. There are lots of ways to do this, but an easy "get things done quickly" choice would be unbounded channels from `Control.Concurrent.Chan`.
+
+```haskell
+import qualified Network.WebSockets as Sock
+import Control.Concurrent.Chan
+import Control.Lens
+import Data.Text.Strict.Lens
+
+data Speech = Speech { _replyTo :: !Line, _t :: !Text } deriving (Show)
+data Speech' = Speech' { _speech :: !Speech, _id :: !Int } deriving (Show)
+
+instance ToJSON Speech' where
+  toJSON (Speech' (Speech line t) id_) =
+    object [ "id" .= id_
+           , "channel" .= (line ^. channel)
+           , "text" .= t
+           , "type" .= ("message" :: String)
+           ]
+
+voila :: URI -> Chan Speech -> IO (Chan Bytes)
+voila uri outbox =
+  case (uri ^? authorityL . _Just . authorityHostL . hostBSL . utf8 . unpacked,
+        uri ^? pathL . utf8 . unpacked) of
+    (Just host, Just path) -> do
+      chan <- newChan
+      Sock.runSecureClient host 443 path (consumer chan)
+      -- (1)
+      return chan
+    _ ->
+      error ("invalid url: " <> show uri)
+  where
+    consumer chan conn = do
+      void $ forkIO (forever worker)
+      void $ forkIO (forever listener)
+      where
+        worker = do
+          msg <- Sock.receiveData conn
+          writeChan chan msg
+        listener = do
+          speech <- readChan outbox
+          Sock.sendTextData conn (encode (Speech' speech 1))
+```
+
+This function takes the WebSocket URL from above and connects to it using the lovely `wuss` package. When messages come in, we write them immediately to the inbox (the channel being returned on line `(1)`). We simultaneously fork a green thread to continuously read from the outbox; when a message arrives we encode it to Slack's JSON schema and write it to the WebSocket.
