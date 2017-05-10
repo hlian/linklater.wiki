@@ -85,11 +85,13 @@ voila uri outbox =
       void $ forkIO (forever listener)
       where
         worker = do
+          -- (2)
           msg <- Sock.receiveData conn
           writeChan chan msg
         listener = do
+          -- (3)
           speech <- readChan outbox
           Sock.sendTextData conn (encode (Speech' speech 1))
 ```
 
-This function takes the WebSocket URL from above and connects to it using the lovely `wuss` package. When messages come in, we write them immediately to the inbox (the channel being returned on line `(1)`). We simultaneously fork a green thread to continuously read from the outbox; when a message arrives we encode it to Slack's JSON schema and write it to the WebSocket.
+This function takes the WebSocket URL from above and connects to it using the lovely `wuss` package. When messages come in, we write them immediately to the inbox (the channel being returned on line `(1)`). We simultaneously fork a green thread to continuously read from the outbox (line `(2)`); when a message arrives we encode it to Slack's JSON schema and write it to the WebSocket (line `(3)`).
