@@ -21,8 +21,8 @@ instance FromJSON World where
     let parsed = parseURI strictURIParserOptions (url ^. re utf8)
     either (fail . show) (return . World) parsed
 
-authIO :: Text -> IO World
-authIO apiToken = do
+startRTM :: Text -> IO World
+startRTM apiToken = do
   -- (1)
   let opts = defaults & param "token" .~ [apiToken]
                       & param "simple_latest" .~ ["1"]
@@ -43,7 +43,7 @@ authIO apiToken = do
 >
 > (3) We use Aeson to decode the JSON response, grabbing the WebSocket URL out of the `wss` field.
 
-This helper function is packaged up as `startRTM` in `Network.Linklater`.
+This helper function is packaged up as `startRTM` in `Network.Linklater` so no need to copy and paste, hopefully. The actual type signature is a little more polymorphic, a little less friendly.
 
 ## Channels
 
@@ -141,7 +141,7 @@ main :: IO ()
 main = void $ do
   Just apiToken <- Env.lookupEnv "API_TOKEN"
   outbox <- newChan
-  uri <- auth apiToken
+  uri <- startRTM apiToken
   inbox <- voila uri outbox
   jazzChan inbox outbox
   someOtherRobot inbox outbox
